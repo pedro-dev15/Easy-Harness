@@ -98,6 +98,15 @@ describe("scanRepository", () => {
     expect(result.manifests).toEqual([]);
     expect(result.packageManagers).toEqual([]);
   });
+  it("conta arquivos de src recursivamente em monorepos", async () => {
+    const root = await fixture();
+    await mkdir(join(root, "Back-end", "src", "routes"), { recursive: true });
+    await writeFile(join(root, "Back-end", "src", "app.ts"), "export {};\n");
+    await writeFile(join(root, "Back-end", "src", "routes", "users.ts"), "export {};\n");
+    const result = await scanRepository(root);
+    expect(result.modules).toContainEqual({ value: "Back-end/src: 2 arquivos", source: "path" });
+    expect(result.stack.map((item) => item.evidence)).toEqual(expect.arrayContaining(["Back-end/src/app.ts", "Back-end/src/routes/users.ts"]));
+  });
   it("respeita padrões glob recursivos do gitignore e diretórios sempre excluídos", async () => {
     const root = await fixture();
     await writeFile(join(root, ".gitignore"), "generated/**\n");

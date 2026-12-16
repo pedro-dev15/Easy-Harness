@@ -10,6 +10,7 @@ import {
 } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { renderScanMarkdown } from "../../cli/reports.js";
 
 const execFileAsync = promisify(execFile);
 export type EvidenceSource = "path" | "git" | "config";
@@ -338,17 +339,18 @@ export async function scanRepository(rootPath: string, scanOptions: ScanOptions 
   for (const p of paths.filter((x) => x.startsWith(".ai/hooks/")))
     result.hooks.push(fact(p, "path"));
   for (const top of ["src", "tests", "docs"]) {
-    const dirs = new Set(
-      paths.filter((p) => p.startsWith(`${top}/`)).map((p) => dirname(p)),
-    );
-    dirs.add(top);
-    for (const dir of [...dirs].sort())
-      result.modules.push(
-        fact(
-          `${dir}: ${paths.filter((p) => dirname(p) === dir).length} arquivos`,
-          "path",
-        ),
-      );
+    const dirs = new Set<string>();
+    for (const path of paths) {
+      const segments = path.split("/");
+      const index = segments.indexOf(top);
+      if (index >= 0 && index < segments.length - 1)
+        dirs.add(segments.slice(0, index + 1).join("/"));
+    }
+    for (const dir of [...dirs].sort()) {
+      const prefix = `${dir}/`;
+      const files = paths.filter((path) => path.startsWith(prefix));
+      result.modules.push(fact(`${dir}: ${files.length} arquivos`, "path"));
+    }
   }
   const branch = await git(root, ["branch", "--show-current"]);
   const commits = await git(root, ["rev-list", "--count", "HEAD"]);
@@ -362,21 +364,5 @@ export async function scanRepository(rootPath: string, scanOptions: ScanOptions 
 }
 
 export function renderReport(result: ScanResult): string {
-  const sections: [string, Fact<unknown>[]][] = [
-    ["1. Stack e linguagens", [...result.stack, ...result.manifests]],
-    ["2. Gerenciadores de pacotes e lockfiles", result.packageManagers],
-    ["3. Scripts npm", result.npmScripts],
-    ["4. Pontos de entrada", result.entryPoints],
-    ["5. Testes", result.tests],
-    ["6. Qualidade e validação", [...result.quality, ...result.ci]],
-    ["7. Documentação de agentes", result.agentDocs],
-    ["Registro de arquivos .env*", result.sensitiveFiles],
-    ["8. Hooks", result.hooks],
-    ["9. Mapa de módulos", result.modules],
-    ["10. Git", result.git],
-    ["11. Frameworks", result.frameworks],
-    ["12. Dependências declaradas", result.dependencies],
-    ["13. Erros e limites", result.errors],
-  ];
-  return `# Inventário factual do repositório\n\nRaiz: \`${result.root}\`\n\n${sections.map(([title, items]) => `## ${title}\n\n${items.length ? items.map((item) => `- ${mask(typeof item.value === "string" ? item.value : JSON.stringify(item.value))}${item.evidence ? ` — evidência: \`${item.evidence}\`` : ""} _(fonte: ${item.source})_`).join("\n") : "- não encontrado"}`).join("\n\n")}\n`;
+  return renderScanMarkdown(result);
 }

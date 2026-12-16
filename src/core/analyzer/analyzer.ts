@@ -288,7 +288,7 @@ export function analyzeHarness(scan: ScanFacts): Finding[] {
     scripts.map((f) => f.value?.name?.toLowerCase()).filter(Boolean),
   );
   for (const name of validationNames)
-    if (scriptNames.has(name)) {
+    if (name !== "test" && scriptNames.has(name)) {
       const matches = scripts.filter(
         (f) => f.value?.name?.toLowerCase() === name,
       );
