@@ -1,0 +1,7 @@
+#!/bin/sh
+changed="$(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null)"
+case "$changed" in
+  *src/*|*tests/*|package.json|package-lock.json|tsconfig.json|docs/*)
+    npm run context:update
+    ;;
+esac
