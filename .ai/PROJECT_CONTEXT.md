@@ -335,21 +335,22 @@ Ao longo do projeto:
 ## Estado derivado do repositório
 
 <!-- BEGIN GENERATED REPOSITORY STATE -->
-
 Atualizado em: 2026-12-16
 Versão do projeto: 0.1.0
 
 ### Scripts npm
-
 - `npm run build`: `tsc`
 - `npm run typecheck`: `tsc --noEmit`
 - `npm run test`: `vitest run`
-- `npm run scan`: `tsx src/scanner/cli.ts`
+- `npm run lint`: `eslint src tests --fix`
+- `npm run scan`: `tsx src/core/scanner/scanner/cli.ts`
 - `npm run context:update`: `node .ai/scripts/update-project-context.mjs`
 
 ### Arquivos de implementação e documentação
-
-- `src/scanner/cli.ts`
-- `src/scanner/scanner.ts`
+- `docs/harness-analyzer.md`
+- `src/core/analyzer/analyzer.ts`
+- `src/core/scanner/scanner/cli.ts`
+- `src/core/scanner/scanner/scanner.ts`
+- `tests/analyzer/analyzer.test.ts`
 - `tests/scanner/scanner.test.ts`
 <!-- END GENERATED REPOSITORY STATE -->
