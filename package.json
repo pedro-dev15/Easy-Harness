@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "harness-engineering-platform",
   "version": "0.1.0",
   "private": true,
@@ -8,12 +8,20 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "lint": "eslint src tests --fix",
+    "scan": "tsx src/scanner/cli.ts",
     "context:update": "node .ai/scripts/update-project-context.mjs"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^3.2.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

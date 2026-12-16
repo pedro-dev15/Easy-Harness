@@ -1,17 +1,17 @@
 # Harness Engineering Platform
 
 > **Documento central de contexto do projeto**  
-> Status: descoberta / definição do produto  
+> Status: MVP em construção (etapa 1: scanner read\-only)  
 > Última atualização: 2026-12-16  
 > Idioma: português (documentação técnica pode usar termos em inglês)
 
 ## 1\. Visão geral
 
-Construir uma plataforma que analisa, cria, configura, valida e evolui automaticamente o *harness* de projetos de software usados por agentes de programação &#40;Claude Code, Codex, Cursor e ferramentas compatíveis&#41;\.
+Construir uma plataforma que analisa, cria, configura, valida e evolui automaticamente o _harness_ de projetos de software usados por agentes de programação &#40;Claude Code, Codex, Cursor e ferramentas compatíveis&#41;\.
 
 A proposta não é apenas gerar um `AGENTS.md` ou instalar algumas ferramentas\. O produto deve entender o repositório e seu fluxo de desenvolvimento, identificar lacunas no ambiente de trabalho dos agentes, propor e implementar melhorias controladas e verificar se elas realmente aumentaram a qualidade e a confiabilidade do trabalho\.
 
-**Definição curta:** um *Harness Engineering Platform* que transforma um repositório comum em um ambiente de desenvolvimento progressivamente mais adequado para agentes de IA\.
+**Definição curta:** um _Harness Engineering Platform_ que transforma um repositório comum em um ambiente de desenvolvimento progressivamente mais adequado para agentes de IA\.
 
 ## 2\. Problema que queremos resolver
 
@@ -201,7 +201,7 @@ A stack é uma hipótese inicial baseada no interesse e experiência atual do fu
 - **Versionamento:** Git; alterações em branches ou patches\.
 - **Persistência inicial:** arquivos locais estruturados &#40;JSON/SQLite&#41; para reduzir complexidade\.
 - **Banco futuro:** PostgreSQL caso haja necessidade de múltiplos projetos, usuários ou serviço centralizado\.
-- **Testes:** Vitest ou Node test runner; escolher após validar compatibilidade\.
+- **Testes:** Vitest \(adotado no setup inicial; a hipótese anterior era Vitest ou Node test runner\)\.
 - **Distribuição:** pacote npm, inicialmente privado ou experimental\.
 
 Não escolher ORM, banco vetorial, framework web ou provedor de LLM antes de validar os requisitos do MVP\.
@@ -288,6 +288,8 @@ Não alegar melhoria de produtividade sem experimento comparável e dados sufici
 - O sistema deve ajudar a criar e manter automaticamente o harness de um projeto\.
 - O interesse surgiu da investigação sobre contexto sempre atualizado e automação de harness\.
 - O conceito desejado inclui análise do repositório, instruções, ferramentas, testes, validações e melhoria contínua\.
+- Desenvolvimento orientado a testes: os testes que definem o comportamento são escritos antes da implementação \(detalhes em `AGENT.md`\)\.
+- Vitest é o runner de testes adotado\.
 
 ### Ainda não decidido
 
@@ -311,7 +313,7 @@ Não alegar melhoria de produtividade sem experimento comparável e dados sufici
 2. Estudar Better Harness e Harness Author diretamente, verificando repositórios/documentação e licenças\.
 3. Escrever uma especificação curta do MVP e critérios de aceitação\.
 4. Selecionar um repositório Node\.js/TypeScript de teste\.
-5. Construir scanner read\-only e relatório de diagnóstico antes de implementar alterações automáticas\.
+5. Construir scanner read\-only e relatório de diagnóstico antes de implementar alterações automáticas \(em andamento: scanner em `src/scanner/`\)\.
 6. Testar a utilidade do diagnóstico com um desenvolvedor real\.
 7. Adicionar geração de propostas e aplicação aprovada\.
 8. Adicionar validação e registro de resultados\.
@@ -329,18 +331,25 @@ Ao longo do projeto:
 - Não apagar decisões antigas sem registrar a mudança e sua justificativa\.
 - Separar fatos verificados de ideias, opiniões e perguntas abertas\.
 - Manter este documento conciso o suficiente para ser útil; detalhes de implementação devem ficar em documentos próprios\.
+
 ## Estado derivado do repositório
 
 <!-- BEGIN GENERATED REPOSITORY STATE -->
+
 Atualizado em: 2026-12-16
 Versão do projeto: 0.1.0
 
 ### Scripts npm
+
 - `npm run build`: `tsc`
 - `npm run typecheck`: `tsc --noEmit`
 - `npm run test`: `vitest run`
+- `npm run scan`: `tsx src/scanner/cli.ts`
 - `npm run context:update`: `node .ai/scripts/update-project-context.mjs`
 
 ### Arquivos de implementação e documentação
-- Nenhum arquivo em src/, tests/ ou docs/.
+
+- `src/scanner/cli.ts`
+- `src/scanner/scanner.ts`
+- `tests/scanner/scanner.test.ts`
 <!-- END GENERATED REPOSITORY STATE -->

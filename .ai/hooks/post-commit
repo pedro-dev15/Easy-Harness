@@ -1,7 +1,11 @@
-#!/bin/sh
+﻿#!/bin/sh
 changed="$(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null)"
 case "$changed" in
   *src/*|*tests/*|package.json|package-lock.json|tsconfig.json|docs/*)
+    npm run lint
+    lint_status=$?
     npm run context:update
+    context_status=$?
+    [ "$lint_status" -eq 0 ] && [ "$context_status" -eq 0 ]
     ;;
 esac
