@@ -33,7 +33,11 @@ export interface ScanResult {
   hooks: Fact<string>[];
   modules: Fact<string>[];
   git: Fact<string>[];
+  frameworks: Fact<string>[];
+  dependencies: Fact<{ name: string; version: string; group: string; manifest: string }>[];
+  errors: Fact<string>[];
 }
+export interface ScanOptions { maxFiles?: number; maxDepth?: number; maxFileBytes?: number }
 
 const manifestNames = [
   "package.json",
@@ -69,10 +73,14 @@ function normalize(path: string): string {
   return path.split(sep).join("/");
 }
 
-async function walk(root: string, ignores: string[]): Promise<string[]> {
+async function walk(root: string, ignores: string[], options: Required<ScanOptions>, errors: Fact<string>[]): Promise<string[]> {
   const found: string[] = [];
-  async function visit(directory: string): Promise<void> {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
+  let fileLimitReported = false;
+  async function visit(directory: string, depth: number): Promise<void> {
+    let entries;
+    try { entries = await readdir(directory, { withFileTypes: true }); }
+    catch (error) { errors.push(fact(`Diretório inacessível: ${normalize(relative(root, directory))} (${error instanceof Error ? error.message : String(error)})`, "path")); return; }
+    for (const entry of entries) {
       const absolute = join(directory, entry.name);
       const rel = normalize(relative(root, absolute));
       if (
@@ -83,11 +91,24 @@ async function walk(root: string, ignores: string[]): Promise<string[]> {
       const isEnvFile = /(^|\/)\.env[^/]*$/.test(rel);
       if (entry.isFile() && ignored(rel, ignores, false) && !isEnvFile)
         continue;
-      if (entry.isDirectory()) await visit(absolute);
-      else if (entry.isFile()) found.push(rel);
+      if (entry.isDirectory()) {
+        if (depth >= options.maxDepth) errors.push(fact(`Limite de profundidade atingido: ${rel}`, "path"));
+        else await visit(absolute, depth + 1);
+      } else if (entry.isFile()) {
+        if (found.length >= options.maxFiles) {
+          if (!fileLimitReported) {
+            errors.push(fact(`Limite de arquivos atingido (${options.maxFiles})`, "path"));
+            fileLimitReported = true;
+          }
+          continue;
+        }
+        try { if ((await stat(absolute)).size > options.maxFileBytes) { errors.push(fact(`Arquivo excede limite de ${options.maxFileBytes} bytes: ${rel}`, "path")); continue; } }
+        catch (error) { errors.push(fact(`Arquivo inacessível: ${rel} (${error instanceof Error ? error.message : String(error)})`, "path")); continue; }
+        found.push(rel);
+      }
     }
   }
-  await visit(root);
+  await visit(root, 0);
   return found.sort();
 }
 function ignored(
@@ -147,19 +168,22 @@ const codeExtensions: Record<string, string> = {
   ".sh": "Shell",
 };
 
-export async function scanRepository(rootPath: string): Promise<ScanResult> {
+export async function scanRepository(rootPath: string, scanOptions: ScanOptions = {}): Promise<ScanResult> {
   const root = resolve(rootPath);
   if (!(await stat(root)).isDirectory())
     throw new Error("A raiz informada não é um diretório.");
+  const options = { maxFiles: scanOptions.maxFiles ?? 20000, maxDepth: scanOptions.maxDepth ?? 40, maxFileBytes: scanOptions.maxFileBytes ?? 5 * 1024 * 1024 };
+  const errors: Fact<string>[] = [];
   let ignoreLines: string[] = [];
   try {
     ignoreLines = (await readFile(join(root, ".gitignore"), "utf8")).split(
       /\r?\n/,
     );
-  } catch {
-    /* optional */
+  } catch (error) {
+    if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT"))
+      errors.push(fact(`Arquivo inacessível: .gitignore (${error instanceof Error ? error.message : String(error)})`, "path"));
   }
-  const paths = await walk(root, ignoreLines);
+  const paths = await walk(root, ignoreLines, options, errors);
   const byBase = (name: string): string[] =>
     paths.filter((p) => basename(p) === name);
   const result: ScanResult = {
@@ -177,6 +201,7 @@ export async function scanRepository(rootPath: string): Promise<ScanResult> {
     hooks: [],
     modules: [],
     git: [],
+    frameworks: [], dependencies: [], errors,
   };
   for (const p of paths.filter((path) => /(^|\/)\.env[^/]*$/.test(path)))
     result.sensitiveFiles.push(
@@ -206,10 +231,25 @@ export async function scanRepository(rootPath: string): Promise<ScanResult> {
       const packageText = await readFile(join(root, p), "utf8");
       const pkg = JSON.parse(packageText.replace(/^\uFEFF/, "")) as {
         scripts?: Record<string, unknown>;
+        dependencies?: Record<string, unknown>;
+        devDependencies?: Record<string, unknown>;
+        optionalDependencies?: Record<string, unknown>;
+        peerDependencies?: Record<string, unknown>;
         main?: unknown;
         bin?: unknown;
         exports?: unknown;
       };
+      const frameworkPackages: Record<string, string> = { react: "React", next: "Next.js", "@angular/core": "Angular", vue: "Vue", nuxt: "Nuxt", svelte: "Svelte", "@sveltejs/kit": "SvelteKit", express: "Express", fastify: "Fastify", "@nestjs/core": "NestJS", vite: "Vite", vitest: "Vitest", jest: "Jest", "react-native": "React Native", astro: "Astro" };
+      for (const group of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] as const) {
+        for (const [name, version] of Object.entries(pkg[group] ?? {})) {
+          if (typeof version !== "string") { errors.push(fact(`Dependência inconsistente: ${name} em ${p}`, "config")); continue; }
+          result.dependencies.push(fact({ name, version, group: group === "dependencies" ? "production" : group === "devDependencies" ? "development" : group === "optionalDependencies" ? "optional" : "peer", manifest: p }, "config"));
+          const framework = Object.hasOwn(frameworkPackages, name)
+            ? frameworkPackages[name]
+            : undefined;
+          if (framework && !result.frameworks.some((item) => item.value === framework)) result.frameworks.push(fact(framework, "config", `${p}: ${group}.${name}=${version}`));
+        }
+      }
       for (const [name, command] of Object.entries(pkg.scripts ?? {}))
         if (typeof command === "string")
           result.npmScripts.push(
@@ -225,6 +265,7 @@ export async function scanRepository(rootPath: string): Promise<ScanResult> {
           fact(`scripts.start: ${mask(pkg.scripts.start)}`, "config", p),
         );
     } catch {
+      errors.push(fact(`Manifest inválido ou ilegível: ${p}`, "path"));
       result.manifests.push(
         fact("package.json inválido ou ilegível", "path", p),
       );
@@ -249,14 +290,18 @@ export async function scanRepository(rootPath: string): Promise<ScanResult> {
       p.startsWith(".github/workflows/") &&
       (p.endsWith(".yml") || p.endsWith(".yaml")),
   )) {
-    const content = await readFile(join(root, p), "utf8");
-    const runs = content
-      .split(/\r?\n/)
-      .filter((line) => /^\s*run\s*:/i.test(line))
-      .map((line) => mask(line.trim()));
-    result.ci.push(
-      fact(`${p}${runs.length ? ` — ${runs.join("; ")}` : ""}`, "path"),
-    );
+    try {
+      const content = await readFile(join(root, p), "utf8");
+      const runs = content
+        .split(/\r?\n/)
+        .filter((line) => /^\s*run\s*:/i.test(line))
+        .map((line) => mask(line.trim()));
+      result.ci.push(
+        fact(`${p}${runs.length ? ` — ${runs.join("; ")}` : ""}`, "path"),
+      );
+    } catch (error) {
+      errors.push(fact(`Arquivo inacessível: ${p} (${error instanceof Error ? error.message : String(error)})`, "path"));
+    }
   }
   const docCandidates = [
     "AGENTS.md",
@@ -278,8 +323,12 @@ export async function scanRepository(rootPath: string): Promise<ScanResult> {
           ),
         );
       else result.agentDocs.push(fact(`${p} (${info.size} bytes)`, "path"));
-    } catch {
-      result.agentDocs.push(fact(`${p}: não encontrado`, "path"));
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+        result.agentDocs.push(fact(`${p}: não encontrado`, "path"));
+      } else {
+        errors.push(fact(`Caminho inacessível: ${p} (${error instanceof Error ? error.message : String(error)})`, "path"));
+      }
     }
   }
   const hookPath = (await git(root, ["config", "--get", "core.hooksPath"]))[0];
@@ -325,6 +374,9 @@ export function renderReport(result: ScanResult): string {
     ["8. Hooks", result.hooks],
     ["9. Mapa de módulos", result.modules],
     ["10. Git", result.git],
+    ["11. Frameworks", result.frameworks],
+    ["12. Dependências declaradas", result.dependencies],
+    ["13. Erros e limites", result.errors],
   ];
   return `# Inventário factual do repositório\n\nRaiz: \`${result.root}\`\n\n${sections.map(([title, items]) => `## ${title}\n\n${items.length ? items.map((item) => `- ${mask(typeof item.value === "string" ? item.value : JSON.stringify(item.value))}${item.evidence ? ` — evidência: \`${item.evidence}\`` : ""} _(fonte: ${item.source})_`).join("\n") : "- não encontrado"}`).join("\n\n")}\n`;
 }

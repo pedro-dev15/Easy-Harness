@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint src tests --fix",
-    "scan": "tsx src/scanner/cli.ts",
+    "scan": "tsx src/core/scanner/scanner/cli.ts",
     "context:update": "node .ai/scripts/update-project-context.mjs"
   },
   "devDependencies": {
