@@ -32,11 +32,25 @@ Ou informe o caminho do repositório a analisar:
 npm run scan -- ../meu-projeto
 ```
 
-O comando grava o inventário em `<raiz-analisada>/.ai/reports/scan.md`. A API `scanRepository()` não grava arquivos; a gravação é feita pelo CLI para salvar o relatório.
+O comando grava os fatos em `<raiz-analisada>/.ai/reports/scan.json` e o relatório em `scan.md`. Arquivos de saída com esses nomes são sobrescritos, com aviso no terminal. A API `scanRepository()` não grava arquivos; a gravação é feita pelo CLI para salvar os relatórios.
 
 ## Usar o Harness Analyzer
 
-O Analyzer recebe os fatos produzidos pelo Scanner. Nesta versão ele é uma API TypeScript, sem comando CLI próprio:
+Execute o Scanner e o Analyzer em sequência, sem repetir a varredura:
+
+```bash
+npm run analyze -- ../meu-projeto
+```
+
+Para analisar um resultado JSON previamente salvo, sem precisar do repositório original:
+
+```bash
+npm run analyze -- --input .ai/reports/scan.json
+```
+
+No modo conjunto são gerados `scan.json`, `scan.md`, `analysis.json`, `analysis.md` e `full-analysis.md` em `<raiz>/.ai/reports/`. No modo `--input`, os relatórios do Analyzer são escritos em `.ai/reports/` do diretório atual. Saídas existentes são avisadas e sobrescritas.
+
+Também é possível usar o Analyzer como API TypeScript:
 
 ```ts
 import { scanRepository } from "./src/core/scanner/scanner/scanner.js";

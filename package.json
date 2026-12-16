@@ -10,6 +10,7 @@
     "test": "vitest run",
     "lint": "eslint src tests --fix",
     "scan": "tsx src/core/scanner/scanner/cli.ts",
+    "analyze": "tsx src/core/analyzer/cli.ts",
     "context:update": "node .ai/scripts/update-project-context.mjs"
   },
   "devDependencies": {
