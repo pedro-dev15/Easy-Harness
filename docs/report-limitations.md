@@ -1,6 +1,6 @@
 # Limitações dos relatórios
 
-Este documento registra os limites conhecidos do Repository Scanner, do Harness Analyzer e dos relatórios Markdown. Os relatórios devem apresentar essas incertezas sem converter falta de evidência em afirmação de inexistência.
+Este documento registra os limites conhecidos do Repository Scanner, do Harness Analyzer, do Improvement Planner e dos relatórios Markdown. Os relatórios devem apresentar essas incertezas sem converter falta de evidência em afirmação de inexistência.
 
 ## Coleta do Scanner
 
@@ -18,6 +18,16 @@ Este documento registra os limites conhecidos do Repository Scanner, do Harness 
 - Metadados de documentação não permitem avaliar seu conteúdo, clareza, atualidade ou consistência.
 - Arquivos `.env` e variantes são identificados por nome e caminho. Seus valores não são lidos; portanto, sua presença não confirma que contenham segredos.
 - `.env.example` é apresentado como modelo de configuração. Outros nomes são classificados apenas como arquivos `.env` ou variantes, sem inferir seu conteúdo.
+
+## Propostas do Improvement Planner
+
+- O Planner usa somente findings e evidências recebidos do Analyzer; não relê o repositório nem executa recomendações.
+- Prioridades são qualitativas e combinam severidade, confiança e sinais explícitos de impacto ou complexidade. O Planner não estima esforço ou impacto numericamente.
+- Caminhos sugeridos são separados de caminhos observados nas evidências. Uma proposta nunca confirma que um caminho hipotético já existe.
+- Finding informativo pode não gerar ação. A ausência de ação fica registrada com sua justificativa no JSON e no Markdown.
+- Propostas sobre arquivos `.env` não leem nem expõem valores e não presumem que a presença do arquivo confirme um segredo exposto.
+- `execution_readiness: ready` significa que há dados para preparar uma proposta; não é permissão para executar comandos ou gravar alterações.
+- O estado `not_found` vale somente para o caminho explicitamente indicado como não encontrado. Caminhos fora das evidências ficam `not_checked`, nunca são inferidos como ausentes.
 
 ## Como interpretar ausência e incerteza
 
