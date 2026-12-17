@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  redactSecrets,
   renderReport,
   scanRepository,
 } from "../../src/core/scanner/scanner/scanner.js";
@@ -133,6 +134,56 @@ describe("scanRepository", () => {
     expect(result.sensitiveFiles).toHaveLength(1);
     expect(JSON.stringify(result)).not.toContain("very-secret-value");
     expect(renderReport(result)).not.toContain("very-secret-value");
+  });
+  it("redacta formatos sensíveis sintéticos sem remover conteúdo não sensível", () => {
+    const synthetic = [
+      "Authorization: Bearer synthetic-bearer-value",
+      "JWT eyJhbGciOiJub25lIn0.eyJzdWIiOiJzeW50aGV0aWMifQ.synthetic-signature",
+      "-----BEGIN PRIVATE KEY-----\nsynthetic-private-key-material\n-----END PRIVATE KEY-----",
+      "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+      "AWS_SECRET_ACCESS_KEY=synthetic-aws-secret",
+      "Cookie: session_id=synthetic-cookie-value",
+      "postgres://synthetic-user:synthetic-password@localhost/db",
+      "npm_abcdefghijklmnopqrstuvwxyz0123456789",
+      "GH_TOKEN=ghp_syntheticvalue123456789012345678",
+      "API_KEY=synthetic-api-key",
+      "ordinary evidence remains visible",
+    ].join("\n");
+    const redacted = redactSecrets(synthetic);
+    expect(redacted).toContain("Authorization:");
+    expect(redacted).toContain("postgres://");
+    expect(redacted).toContain("ordinary evidence remains visible");
+    expect(redacted).not.toContain("synthetic-bearer-value");
+    expect(redacted).not.toContain("synthetic-private-key-material");
+    expect(redacted).not.toContain("synthetic-aws-secret");
+    expect(redacted).not.toContain("synthetic-cookie-value");
+    expect(redacted).not.toContain("synthetic-password");
+    expect(redacted).not.toContain("synthetic-api-key");
+    expect(redactSecrets("tokenization is a normal word")).toBe("tokenization is a normal word");
+    expect(redactSecrets("The token is documented here")).toBe("The token is documented here");
+  });
+  it("redacta credenciais coletadas de scripts npm e workflows", async () => {
+    const root = await fixture();
+    await writeFile(join(root, "package.json"), JSON.stringify({
+      scripts: {
+        deploy: "curl -H 'Authorization: Bearer synthetic-bearer-value' https://example.test",
+        config: "node -e \"const password='synthetic-script-password'\"",
+      },
+    }));
+    await mkdir(join(root, ".github", "workflows"), { recursive: true });
+    await writeFile(join(root, ".github", "workflows", "ci.yml"), [
+      "steps:",
+      "  - run: curl -H 'Authorization: Bearer synthetic-workflow-bearer'",
+      "  - run: echo API_KEY=synthetic-workflow-api-key",
+    ].join("\n"));
+    const result = await scanRepository(root);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("synthetic-bearer-value");
+    expect(serialized).not.toContain("synthetic-script-password");
+    expect(serialized).not.toContain("synthetic-workflow-bearer");
+    expect(serialized).not.toContain("synthetic-workflow-api-key");
+    expect(result.npmScripts.find((item) => item.value.name === "deploy")?.value.command).toContain("Bearer [REDACTED]");
+    expect(result.ci.some((item) => item.value.includes("API_KEY=[REDACTED]"))).toBe(true);
   });
   it("registra AGENTS.md ausente e presente", async () => {
     const root = await fixture();

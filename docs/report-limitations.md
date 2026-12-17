@@ -19,6 +19,12 @@ Este documento registra os limites conhecidos do Repository Scanner, do Harness 
 - Arquivos `.env` e variantes são identificados por nome e caminho. Seus valores não são lidos; portanto, sua presença não confirma que contenham segredos.
 - `.env.example` é apresentado como modelo de configuração. Outros nomes são classificados apenas como arquivos `.env` ou variantes, sem inferir seu conteúdo.
 
+## Segurança dos relatórios
+
+- A publicação prepara o conjunto em staging e usa troca controlada com backup e rollback. A API do Node.js não oferece troca de diretório atomically equivalente a uma operação de exchange do kernel; leitores externos podem observar uma janela curta sem diretório.
+- `.ai` e `.ai/reports` são rejeitados quando são links simbólicos. A revalidação reduz TOCTOU, mas não elimina uma corrida criada por outro processo após a verificação.
+- A redação cobre formatos comuns de credenciais. Ela não é um detector universal e não garante que formatos desconhecidos, codificados ou fragmentados sejam reconhecidos.
+
 ## Propostas do Improvement Planner
 
 - O Planner usa somente findings e evidências recebidos do Analyzer; não relê o repositório nem executa recomendações.

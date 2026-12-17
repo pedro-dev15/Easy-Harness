@@ -55,20 +55,43 @@ const manifestNames = [
   "deno.jsonc",
 ];
 const excludedDirs = new Set(["node_modules", "dist", "coverage", ".git"]);
-const secretPatterns = [
-  /(\b(?:token|password|passwd|secret|api[_-]?key|authorization)\s*[:=]\s*)[^\s,;]+/gi,
-  /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,})\b/g,
+const secretPatterns: readonly RegExp[] = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/gi,
+  /(\bBearer\s+)[A-Za-z0-9._~+/=-]+/gi,
+  /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g,
+  /(\b(?:cookie|set-cookie)\s*[:=]\s*)[^;\r\n]+/gi,
+  /([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi,
+  /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{16,})\b/g,
+  /(\bauthorization\s*[:=]\s*)(?!Bearer\s)[^\s,;]+/gi,
+  /(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|aws[_-]?access[_-]?key[_-]?id|aws[_-]?secret[_-]?access[_-]?key|client[_-]?secret|cookie|password|passwd|private[_-]?key|refresh[_-]?token|secret|session[_-]?id|session[_-]?token|token)\s*[:=]\s*)(?:["'][^"']*["']|[^\s,;]+)/gi,
 ];
-function mask(text: string): string {
-  return secretPatterns.reduce(
-    (value, pattern) => value.replace(pattern, "$1[REDACTED]"),
-    text,
-  );
+
+export function redactSecrets(text: string): string {
+  return secretPatterns.reduce((value, pattern, index) => {
+    if (index === 0) return value.replace(pattern, "[REDACTED_PRIVATE_KEY]");
+    if (index === 1) return value.replace(pattern, "$1[REDACTED]");
+    if (index === 4) return value.replace(pattern, "$1[REDACTED]");
+    if (index === 5) return value.replace(pattern, "$1[REDACTED]@");
+    if (index === 7 || index === 8) return value.replace(pattern, "$1[REDACTED]");
+    return value.replace(pattern, "[REDACTED]");
+  }, text);
+}
+
+function maskValue<T>(value: T): T {
+  if (typeof value === "string") return redactSecrets(value) as T;
+  if (Array.isArray(value)) return value.map(maskValue) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, maskValue(item)]),
+    ) as T;
+  }
+  return value;
 }
 function fact<T>(value: T, source: EvidenceSource, evidence?: string): Fact<T> {
   return evidence
-    ? { value, source, evidence: mask(evidence) }
-    : { value, source };
+    ? { value: maskValue(value), source, evidence: redactSecrets(evidence) }
+    : { value: maskValue(value), source };
 }
 function normalize(path: string): string {
   return path.split(sep).join("/");
@@ -254,16 +277,16 @@ export async function scanRepository(rootPath: string, scanOptions: ScanOptions 
       for (const [name, command] of Object.entries(pkg.scripts ?? {}))
         if (typeof command === "string")
           result.npmScripts.push(
-            fact({ name, command: mask(command) }, "config", p),
+            fact({ name, command }, "config", p),
           );
       for (const key of ["main", "bin", "exports"] as const)
         if (pkg[key] !== undefined)
           result.entryPoints.push(
-            fact(`${key}: ${mask(JSON.stringify(pkg[key]))}`, "config", p),
+            fact(`${key}: ${JSON.stringify(pkg[key])}`, "config", p),
           );
       if (typeof pkg.scripts?.start === "string")
         result.entryPoints.push(
-          fact(`scripts.start: ${mask(pkg.scripts.start)}`, "config", p),
+          fact(`scripts.start: ${pkg.scripts.start}`, "config", p),
         );
     } catch {
       errors.push(fact(`Manifest inválido ou ilegível: ${p}`, "path"));
@@ -295,8 +318,8 @@ export async function scanRepository(rootPath: string, scanOptions: ScanOptions 
       const content = await readFile(join(root, p), "utf8");
       const runs = content
         .split(/\r?\n/)
-        .filter((line) => /^\s*run\s*:/i.test(line))
-        .map((line) => mask(line.trim()));
+        .filter((line) => /^\s*(?:-\s*)?run\s*:/i.test(line))
+        .map((line) => redactSecrets(line.trim()));
       result.ci.push(
         fact(`${p}${runs.length ? ` — ${runs.join("; ")}` : ""}`, "path"),
       );
