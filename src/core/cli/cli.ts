@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { analyzeHarness, type Finding } from "../analyzer/analyzer.js";
 import { scanRepository, type ScanResult } from "../scanner/scanner/scanner.js";
 import { renderAnalysisMarkdown, renderFullMarkdown, renderScanMarkdown } from "./reports.js";
 import { planImprovements, type ImprovementPlan } from "../planner/planner.js";
 import { renderImprovementPlanMarkdown, renderIntegratedMarkdown } from "../planner/reports.js";
+import { publishReportSet, type ReportOutput } from "./report-publisher.js";
 
 const arrayFields = ["stack", "manifests", "packageManagers", "npmScripts", "entryPoints", "tests", "quality", "ci", "agentDocs", "sensitiveFiles", "hooks", "modules", "git", "frameworks", "dependencies", "errors"] as const;
 export function validateScanResult(value: unknown): ScanResult {
@@ -24,15 +25,15 @@ export function validateScanResult(value: unknown): ScanResult {
   }
   return value as ScanResult;
 }
-function outputDirectory(root: string): string { return join(root, ".ai", "reports"); }
-async function writeReports(directory: string, scan?: ScanResult, findings?: Finding[]): Promise<void> {
-  await mkdir(directory, { recursive: true });
-  const outputs = scan && findings
+function outputDirectory(root: string): string { return join(resolve(root), ".ai", "reports"); }
+async function writeReports(root: string, scan?: ScanResult, findings?: Finding[]): Promise<void> {
+  const outputs: ReportOutput[] = scan && findings
     ? [["scan.json", JSON.stringify(scan, null, 2)], ["scan.md", renderScanMarkdown(scan)], ["analysis.json", JSON.stringify(findings, null, 2)], ["analysis.md", renderAnalysisMarkdown(findings)], ["full-analysis.md", renderFullMarkdown(scan, findings)]]
     : scan ? [["scan.json", JSON.stringify(scan, null, 2)], ["scan.md", renderScanMarkdown(scan)]]
       : [["analysis.json", JSON.stringify(findings, null, 2)], ["analysis.md", renderAnalysisMarkdown(findings ?? [])]];
+  const directory = outputDirectory(root);
   for (const [name] of outputs) console.log(`Saída ${join(directory, name)}${await exists(join(directory, name)) ? " (será sobrescrita)" : ""}`);
-  for (const [name, content] of outputs) await writeFile(join(directory, name), content, "utf8");
+  await publishReportSet(root, outputs);
 }
 async function exists(path: string): Promise<boolean> { try { await readFile(path); return true; } catch { return false; } }
 function usage(): never { throw new Error("Uso: npm run scan -- [caminho]\n     npm run analyze -- [caminho]\n     npm run analyze -- --input <scan.json>\n     npm run harness -- [caminho]"); }
@@ -54,7 +55,7 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
     console.log(`Analyzer concluído: ${findings.length} findings.`);
     const directory = outputDirectory(process.cwd());
     console.log("[2/2] Gerando relatórios (saídas existentes serão sobrescritas)...");
-    await writeReports(directory, undefined, findings);
+    await writeReports(process.cwd(), undefined, findings);
     return;
   }
   if (args.length > 1) usage();
@@ -68,7 +69,7 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
   const directory = outputDirectory(root);
   if (scanOnly) {
     console.log("[2/2] Gerando relatórios do Scanner (saídas existentes serão sobrescritas)...");
-    await writeReports(directory, scan);
+    await writeReports(root, scan);
   } else if (command === "harness") {
     console.log("[2/4] Validando e executando Harness Analyzer...");
     let validScan: ScanResult;
@@ -85,7 +86,7 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
     const analysisMarkdown = renderAnalysisMarkdown(findings);
     const planMarkdown = renderImprovementPlanMarkdown(plan);
     const fullMarkdown = renderIntegratedMarkdown(scanMarkdown, analysisMarkdown, planMarkdown);
-    const outputs: [string, string][] = [
+    const outputs: ReportOutput[] = [
       ["scan.json", JSON.stringify(validScan, null, 2)], ["scan.md", scanMarkdown],
       ["analysis.json", JSON.stringify(findings, null, 2)], ["analysis.md", analysisMarkdown],
       ["improvement-plan.json", JSON.stringify(plan, null, 2)], ["improvement-plan.md", planMarkdown],
@@ -93,16 +94,15 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
     ];
     console.log("[4/4] Gravando relatórios integrados...");
     try {
-      await mkdir(directory, { recursive: true });
       for (const [name] of outputs) console.log(`Saída ${join(directory, name)}${await exists(join(directory, name)) ? " (será sobrescrita)" : ""}`);
-      for (const [name, content] of outputs) await writeFile(join(directory, name), content, "utf8");
+      await publishReportSet(root, outputs);
     } catch (error) { throw new Error(`Falha na etapa de gravação dos relatórios: ${error instanceof Error ? error.message : String(error)}`); }
     console.log(`Planejamento concluído: ${plan.proposals.length} propostas, ${plan.noAction.length} findings sem ação.`);
   } else {
     console.log("[2/3] Executando Harness Analyzer...");
     const findings = analyzeHarness(scan);
     console.log(`Analyzer concluído: ${findings.length} findings.\n[3/3] Gerando relatórios consolidados (saídas existentes serão sobrescritas)...`);
-    await writeReports(directory, scan, findings);
+    await writeReports(root, scan, findings);
   }
   console.log(`Relatórios gerados em ${directory}`);
 }

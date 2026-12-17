@@ -82,6 +82,8 @@ O pipeline grava em `<raiz-analisada>/.ai/reports/`:
 
 Arquivos de relatório existentes são avisados no terminal antes de serem sobrescritos. Para contratos de entrada, campos da proposta e limitações de evidência, consulte [docs/improvement-planner.md](docs/improvement-planner.md).
 
+Para a estratégia de publicação, políticas de caminho e redação de segredos, consulte [docs/security-integrity.md](docs/security-integrity.md).
+
 ## Desenvolvimento e validação
 
 ```bash
