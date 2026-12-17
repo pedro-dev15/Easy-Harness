@@ -165,7 +165,11 @@ async function revalidateBeforePublication(
     return true;
   } catch (error) {
     if (!isNodeError(error) || error.code !== "ENOENT") throw error;
-    if (expectedExists) throw new Error("O diretório .ai/reports foi removido durante a preparação.");
+    if (expectedExists) {
+      throw new Error("O diretório .ai/reports foi removido durante a preparação.", {
+        cause: error,
+      });
+    }
     return false;
   }
 }
@@ -228,6 +232,7 @@ export async function publishReportSet(
       } catch (rollbackError) {
         throw new Error(
           `Falha na publicação e no rollback: ${error instanceof Error ? error.message : String(error)}; rollback: ${rollbackError instanceof Error ? rollbackError.message : String(rollbackError)}`,
+          { cause: rollbackError },
         );
       }
     }
