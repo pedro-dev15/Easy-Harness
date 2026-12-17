@@ -4,7 +4,7 @@ const priorityLabels: Record<ImprovementPriority, string> = { critical: "Crític
 const actionLabels: Record<ProposalActionType, string> = { investigation: "Investigação", improvement: "Melhoria", modification: "Modificação" };
 const readinessLabels: Record<ExecutionReadiness, string> = { ready: "Pronta para preparar", needs_review: "Requer revisão", blocked: "Bloqueada" };
 const fileLabels: Record<AffectedFile["status"], string> = { found: "encontrado", not_found: "não encontrado no caminho verificado", not_checked: "não verificado", proposed: "proposto" };
-const esc = (value: unknown): string => String(value ?? "").replace(/[\\`*_{}\[\]<>|]/g, "\\$&").replace(/\r?\n/g, " ");
+const esc = (value: unknown): string => String(value ?? "").replace(/[\\`*_{}[\]<>|]/g, "\\$&").replace(/\r?\n/g, " ");
 const short = (value: string, limit = 220): string => value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
 
 function renderFile(file: AffectedFile): string {

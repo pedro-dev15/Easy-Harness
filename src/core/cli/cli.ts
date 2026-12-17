@@ -48,12 +48,11 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
     const input = resolve(args[1]);
     let parsed: unknown;
     try { parsed = JSON.parse(await readFile(input, "utf8")); }
-    catch (error) { throw new Error(`Falha ao ler ou interpretar JSON em '${input}': ${error instanceof Error ? error.message : String(error)}`); }
+    catch (error) { throw new Error(`Falha ao ler ou interpretar JSON em '${input}': ${error instanceof Error ? error.message : String(error)}`, { cause: error }); }
     const scan = validateScanResult(parsed);
     console.log("[1/2] Executando somente Harness Analyzer...");
     const findings = analyzeHarness(scan);
     console.log(`Analyzer concluído: ${findings.length} findings.`);
-    const directory = outputDirectory(process.cwd());
     console.log("[2/2] Gerando relatórios (saídas existentes serão sobrescritas)...");
     await writeReports(process.cwd(), undefined, findings);
     return;
@@ -64,7 +63,7 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
   console.log(`Easy Harness\n${command === "harness" ? "[1/4]" : "[1/2]"} Executando Repository Scanner...`);
   let scan: ScanResult;
   try { scan = await scanRepository(root); }
-  catch (error) { throw new Error(`Falha na etapa Repository Scanner: ${error instanceof Error ? error.message : String(error)}`); }
+  catch (error) { throw new Error(`Falha na etapa Repository Scanner: ${error instanceof Error ? error.message : String(error)}`, { cause: error }); }
   console.log("Scanner concluído.");
   const directory = outputDirectory(root);
   if (scanOnly) {
@@ -77,11 +76,11 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
     try {
       validScan = validateScanResult(scan);
       findings = analyzeHarness(validScan);
-    } catch (error) { throw new Error(`Falha na etapa Harness Analyzer: ${error instanceof Error ? error.message : String(error)}`); }
+    } catch (error) { throw new Error(`Falha na etapa Harness Analyzer: ${error instanceof Error ? error.message : String(error)}`, { cause: error }); }
     console.log(`[3/4] Executando Improvement Planner sobre ${findings.length} findings...`);
     let plan: ImprovementPlan;
     try { plan = planImprovements(findings); }
-    catch (error) { throw new Error(`Falha na etapa Improvement Planner: ${error instanceof Error ? error.message : String(error)}`); }
+    catch (error) { throw new Error(`Falha na etapa Improvement Planner: ${error instanceof Error ? error.message : String(error)}`, { cause: error }); }
     const scanMarkdown = renderScanMarkdown(validScan);
     const analysisMarkdown = renderAnalysisMarkdown(findings);
     const planMarkdown = renderImprovementPlanMarkdown(plan);
@@ -96,7 +95,7 @@ export async function runCli(command: "scan" | "analyze" | "harness"): Promise<v
     try {
       for (const [name] of outputs) console.log(`Saída ${join(directory, name)}${await exists(join(directory, name)) ? " (será sobrescrita)" : ""}`);
       await publishReportSet(root, outputs);
-    } catch (error) { throw new Error(`Falha na etapa de gravação dos relatórios: ${error instanceof Error ? error.message : String(error)}`); }
+    } catch (error) { throw new Error(`Falha na etapa de gravação dos relatórios: ${error instanceof Error ? error.message : String(error)}`, { cause: error }); }
     console.log(`Planejamento concluído: ${plan.proposals.length} propostas, ${plan.noAction.length} findings sem ação.`);
   } else {
     console.log("[2/3] Executando Harness Analyzer...");

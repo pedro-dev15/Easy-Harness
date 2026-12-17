@@ -1,7 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import {
   basename,
-  dirname,
   extname,
   join,
   relative,

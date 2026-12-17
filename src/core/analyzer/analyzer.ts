@@ -69,7 +69,6 @@ export function analyzeHarness(scan: ScanFacts): Finding[] {
   const frameworks = list<string>(scan.frameworks);
   const manifests = list<string>(scan.manifests);
   const managers = list<string>(scan.packageManagers);
-  const quality = list<string>(scan.quality);
   const ci = list<string>(scan.ci);
   const sensitive = list<string>(scan.sensitiveFiles);
   const errors = list<string>(scan.errors);
@@ -85,13 +84,6 @@ export function analyzeHarness(scan: ScanFacts): Finding[] {
       : {}),
     observed,
     interpretation,
-  });
-  const missing = (path: string): FindingEvidence => ({
-    source: "scanner.agentDocs",
-    path,
-    observed: `${path}: não encontrado`,
-    interpretation:
-      "O Scanner não encontrou este caminho; isso não prova que não existam instruções em outros locais.",
   });
   const presentDocs = docs.filter(
     (f) => !text(f.value).includes("não encontrado"),

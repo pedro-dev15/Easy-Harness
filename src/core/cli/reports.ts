@@ -11,7 +11,7 @@ const categoryLabel: Record<string, string> = {
   validation: "Validação", tooling: "Ferramentas", consistency: "Consistência", security: "Segurança",
 };
 const confidenceLabel: Record<string, string> = { high: "Alta", medium: "Média", low: "Baixa" };
-const md = (value: unknown): string => String(value ?? "").replace(/([\\`*_{}\[\]<>|])/g, "\\$1").replace(/\r?\n/g, " ");
+const md = (value: unknown): string => String(value ?? "").replace(/([\\`*_{}[\]<>|])/g, "\\$1").replace(/\r?\n/g, " ");
 const inline = (value: unknown): string => `\`${String(value ?? "").replace(/`/g, "\\`")}\``;
 const short = (value: unknown, limit = 240): string => {
   const text = String(value ?? "").replace(/\s+/g, " ").trim();
